@@ -1,7 +1,8 @@
 import re
 
 from rest_framework import serializers
-
+from utils.enums import UserRole
+from branches.models import Branch
 from accounts.models import AuthUser
 
 special_characters = set('@_!#$%^&*()<>?/\\|}{~:')
@@ -16,6 +17,9 @@ class AuthUserSerializers(serializers.ModelSerializer):
     it is never exposed in responses.
     """
     password = serializers.CharField(write_only=True)
+    branch = serializers.PrimaryKeyRelatedField(
+        queryset=Branch.objects.filter(is_active=True), required=False, allow_null=True
+    )
 
     class Meta:
         model = AuthUser
@@ -27,6 +31,7 @@ class AuthUserSerializers(serializers.ModelSerializer):
             "user_number",
             "password",
             "role",
+            "branch",
             "is_active",
             "is_staff",
             "is_superuser",
@@ -90,11 +95,22 @@ class AuthUserSerializers(serializers.ModelSerializer):
 
         return value
 
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        role = attrs.get("role", UserRole.STAFF.value)
+        branch = attrs.get("branch")
+        if role == UserRole.SUPER_ADMIN.value:
+            if branch is not None:
+                raise serializers.ValidationError({"branch": "Super Admins cannot belong to a branch."})
+        elif branch is None:
+            raise serializers.ValidationError({"branch": "This role must be assigned to a branch."})
+        return attrs
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
         try:
             if instance.branch:
-                data["branch"] = instance.branch.name.id if instance.branch else "No Branch"
+                data["branch"] = instance.branch.name if instance.branch else "No Branch"
         except AttributeError:
             data["branch"] = "No Branch"
         return data

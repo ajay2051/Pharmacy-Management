@@ -109,8 +109,8 @@ class UserLoginView(APIView):
         serializer.is_valid(raise_exception=True)
 
         user = serializer.validated_data.get("user", None)
-        if not user.is_verified:
-            raise ValidationError("User is not verified...")
+        # if not user.is_verified:
+        #     raise ValidationError("User is not verified...")
         refresh_token = DefaultTokenObtainPairSerializer.user_get_token(user=user)
         access_token = refresh_token.access_token
 
